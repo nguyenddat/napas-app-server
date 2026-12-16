@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh NAPAS OpenBao application token every four hours
+
+[Timer]
+OnActiveSec=4h
+OnUnitActiveSec=4h
+Unit=napas-openbao-refresh.service
+
+[Install]
+WantedBy=timers.target

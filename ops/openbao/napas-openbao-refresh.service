@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh NAPAS participants OpenBao token
+After=napas-openbao.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ubuntu/napas-app-server/ops/openbao/refresh.sh

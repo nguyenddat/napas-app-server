@@ -108,6 +108,7 @@ def prepare():
                 x509.DNSName("openbao"), x509.DNSName("localhost"),
                 x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
                 x509.IPAddress(ipaddress.ip_address("172.31.18.222")),
+                x509.IPAddress(ipaddress.ip_address("3.104.106.62")),
             ]),
             False,
         )

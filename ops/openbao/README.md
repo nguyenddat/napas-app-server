@@ -20,6 +20,8 @@ App token sống 8 giờ và timer cấp lại mỗi 4 giờ. Operator token s�
 
 ## Mở giao diện quản lý
 
+UI có thể truy cập trực tiếp bằng `https://3.104.106.62:8200/ui/` khi security group cho phép TCP 8200 từ IP máy trình diễn. Chứng chỉ do CA demo ký, cần tin cậy CA trên máy trình diễn để trình duyệt xác minh. Participants tiếp tục dùng HTTPS và CA đã cấu hình.
+
 Trên máy trình diễn, tạo SSH tunnel tới listener loopback của OpenBao.
 
 ```bash

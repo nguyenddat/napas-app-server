@@ -85,8 +85,8 @@ if [[ ! -f $keys_file ]]; then
     trap - EXIT
 fi
 declare -A keys
-while IFS='=' read -r key value; do
-    keys[$key]=$value
+while IFS= read -r key_line; do
+    keys[${key_line%%=*}]=${key_line#*=}
 done < "$keys_file"
 
 kubectl create namespace napas --dry-run=client -o yaml | kubectl apply -f -

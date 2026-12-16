@@ -1,0 +1,436 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  namespace: napas
+data:
+  NAPAS_HOST: "0.0.0.0"
+  NAPAS_PORT: "8000"
+  NAPAS_LOCAL_SIGNED_INGRESS: "true"
+  NAPAS_PARTICIPANTS_URL: "http://participants:8001"
+  NAPAS_PARTICIPANTS_ALLOW_PRIVATE_HTTP: "true"
+  NAPAS_SWITCHING_URL: "http://switching:8002"
+  NAPAS_SETTLEMENT_URL: "http://settlement:8003"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: napas
+spec:
+  type: NodePort
+  selector: {app: gateway}
+  ports: [{name: http, port: 8000, targetPort: 8000, nodePort: 30800}]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: napas
+  labels: {app: gateway}
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: gateway}
+  template:
+    metadata:
+      labels: {app: gateway}
+      annotations: {napas.io/config-revision: app-config-revision}
+    spec:
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}
+      containers:
+        - name: gateway
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          workingDir: /app/services/gateway
+          command: ["python", "main.py"]
+          ports: [{containerPort: 8000, name: http}]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: gateway-config}
+            - secretRef: {name: gateway-secrets}
+          startupProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop: {sleep: {seconds: 6}}
+          resources:
+            requests: {cpu: 200m, memory: 192Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: participants-config
+  namespace: napas
+data:
+  NAPAS_PARTICIPANTS_HOST: "0.0.0.0"
+  NAPAS_PARTICIPANTS_PORT: "8001"
+  NAPAS_PARTICIPANTS_MEMBER_ORIGIN: "http://localhost:38030"
+  NAPAS_PARTICIPANTS_SECURE_COOKIES: "false"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: participants
+  namespace: napas
+spec:
+  selector: {app: participants}
+  ports: [{name: http, port: 8001, targetPort: 8001}]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: participants
+  namespace: napas
+  labels: {app: participants}
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: participants}
+  template:
+    metadata:
+      labels: {app: participants}
+      annotations: {napas.io/config-revision: app-config-revision}
+    spec:
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}
+      containers:
+        - name: participants
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          workingDir: /app/services/participants
+          command: ["python", "main.py"]
+          ports: [{containerPort: 8001, name: http}]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: participants-config}
+            - secretRef: {name: participants-secrets}
+          startupProbe:
+            httpGet: {path: /ready, port: 8001}
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8001}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: 8001}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop: {sleep: {seconds: 6}}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: switching-config
+  namespace: napas
+data:
+  NAPAS_SWITCHING_HOST: "0.0.0.0"
+  NAPAS_SWITCHING_PORT: "8002"
+  NAPAS_SWITCHING_LOCAL_DEMO_ENABLED: "true"
+  NAPAS_SWITCHING_REQUIRE_SIGNED_INGRESS: "true"
+  NAPAS_SWITCHING_GATEWAY_URL: "http://gateway:8000"
+  NAPAS_SWITCHING_PARTICIPANTS_URL: "http://participants:8001"
+  NAPAS_SWITCHING_OPERATOR_ORIGIN: "http://localhost:38030"
+  NAPAS_SWITCHING_SECURE_COOKIES: "false"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: switching
+  namespace: napas
+spec:
+  selector: {app: switching}
+  ports: [{name: http, port: 8002, targetPort: 8002}]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: switching
+  namespace: napas
+  labels: {app: switching}
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: switching}
+  template:
+    metadata:
+      labels: {app: switching}
+      annotations: {napas.io/config-revision: app-config-revision}
+    spec:
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}
+      containers:
+        - name: switching
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          workingDir: /app/services/switching
+          command: ["python", "main.py"]
+          ports: [{containerPort: 8002, name: http}]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: switching-config}
+            - configMapRef: {name: napas-bank-directory, optional: true}
+            - secretRef: {name: switching-secrets}
+          startupProbe:
+            httpGet: {path: /ready, port: 8002}
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8002}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: 8002}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop: {sleep: {seconds: 6}}
+          resources:
+            requests: {cpu: 150m, memory: 192Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: switching-worker
+  namespace: napas
+  labels: {app: switching-worker}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: switching-worker}
+  template:
+    metadata:
+      labels: {app: switching-worker}
+      annotations: {napas.io/config-revision: app-config-revision}
+    spec:
+      terminationGracePeriodSeconds: 150
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}
+      containers:
+        - name: switching-worker
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          workingDir: /app/services/switching
+          command: ["python", "worker.py"]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: switching-config}
+            - configMapRef: {name: napas-bank-directory, optional: true}
+            - secretRef: {name: switching-secrets}
+          env:
+            - {name: NAPAS_SWITCHING_HANDOFF_WORKER_ENABLED, value: "true"}
+            - {name: NAPAS_SWITCHING_HANDOFF_WORKER_IDLE_SECONDS, value: "0.5"}
+            - {name: NAPAS_SWITCHING_HANDOFF_WORKER_CONCURRENCY, value: "1"}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settlement-config
+  namespace: napas
+data:
+  NAPAS_SETTLEMENT_HOST: "0.0.0.0"
+  NAPAS_SETTLEMENT_PORT: "8003"
+  NAPAS_SETTLEMENT_LOCAL_DEMO_ENABLED: "true"
+  NAPAS_SETTLEMENT_OPERATOR_ORIGIN: "http://localhost:38030"
+  NAPAS_SETTLEMENT_SWITCHING_URL: "http://switching:8002"
+  NAPAS_SETTLEMENT_PARTICIPANTS_URL: "http://participants:8001"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: settlement
+  namespace: napas
+spec:
+  selector: {app: settlement}
+  ports: [{name: http, port: 8003, targetPort: 8003}]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: settlement
+  namespace: napas
+  labels: {app: settlement}
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: settlement}
+  template:
+    metadata:
+      labels: {app: settlement}
+      annotations: {napas.io/config-revision: app-config-revision}
+    spec:
+      terminationGracePeriodSeconds: 30
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}
+      containers:
+        - name: settlement
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          workingDir: /app/services/settlement
+          command: ["python", "main.py"]
+          ports: [{containerPort: 8003, name: http}]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: settlement-config}
+            - secretRef: {name: settlement-secrets}
+          startupProbe:
+            httpGet: {path: /ready, port: 8003}
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8003}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: 8003}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop: {sleep: {seconds: 6}}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: napas-database-pool
+  namespace: napas
+data:
+  NAPAS_DATABASE_POOL_SIZE: "2"
+  NAPAS_DATABASE_MAX_OVERFLOW: "2"
+  NAPAS_DATABASE_POOL_TIMEOUT: "5"
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: gateway, namespace: napas}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: gateway}
+  minReplicas: 1
+  maxReplicas: 2
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: participants, namespace: napas}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: participants}
+  minReplicas: 1
+  maxReplicas: 2
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: switching, namespace: napas}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: switching}
+  minReplicas: 1
+  maxReplicas: 2
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: settlement, namespace: napas}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: settlement}
+  minReplicas: 1
+  maxReplicas: 2
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]

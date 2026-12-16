@@ -13,7 +13,7 @@ printf '\n'
 
 ## 2. Clone và chạy script trên EC2 app
 
-Chạy bằng user `ubuntu` có sudo. Script cài k3s và Podman khi chưa có, build image từ `uv.lock`, nạp image vào containerd của k3s, chạy Job Alembic rồi mới rollout app. Mật khẩu và khóa dịch vụ được lưu ở thư mục riêng có quyền hạn chế tại `~/.config/napas-app-server` và được dùng lại khi triển khai lại. [Thành phần đi kèm k3s](https://docs.k3s.io/installation/packaged-components) · [Nạp image cục bộ vào k3s](https://docs.k3s.io/add-ons/import-images)
+Chạy bằng user `ubuntu` có sudo. Script cài k3s và Podman khi chưa có, build image từ `uv.lock`, nạp image vào containerd của k3s rồi rollout app. Mật khẩu và khóa dịch vụ được lưu tại `~/.config/napas-app-server`, với quyền truy cập giới hạn cho user triển khai. Mật khẩu được dùng lại khi triển khai lại. Schema cần được áp trước từ repo DB. [Repo napas-db](https://github.com/nguyenddat/napas-db) · [Nạp image vào k3s](https://docs.k3s.io/add-ons/import-images)
 
 ```bash
 sudo apt-get update
@@ -44,4 +44,4 @@ git pull --ff-only
 bash deploy.sh
 ```
 
-Script dùng tag image theo commit và đợi Job migration thành công trước khi cập nhật các Deployment. Job chạy theo revision Alembic hiện tại nên một schema đã lên head sẽ được giữ nguyên. Repo này chứa backend trung tâm và schema ứng dụng.
+Script dùng tag image theo commit. Bốn API cài thư viện truy cập dữ liệu `napas-database` theo commit đã ghim trong `uv.lock`. Các thay đổi schema được triển khai qua repo DB.

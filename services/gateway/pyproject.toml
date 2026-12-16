@@ -18,6 +18,3 @@ dependencies = [
 
 [tool.uv]
 package = false
-
-[tool.uv.sources]
-napas-database = { workspace = true }

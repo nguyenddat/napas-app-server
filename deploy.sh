@@ -21,7 +21,6 @@ image="localhost/napas-app-server:$(git rev-parse --short=12 HEAD)"
 install -d -m 0700 "$config_dir"
 exec 9>"$config_dir/deploy.lock"
 flock -n 9
-sudo -v
 
 if ! command -v k3s >/dev/null; then
     installer=$(mktemp)
@@ -118,12 +117,6 @@ create_secret switching-secrets \
 create_secret settlement-secrets \
     "NAPAS_SETTLEMENT_ADMIN_KEY=${keys[settlement_admin]}" "NAPAS_SETTLEMENT_SWITCHING_FEED_KEY=${keys[settlement_feed]}" \
     "NAPAS_SETTLEMENT_GATEWAY_KEY=${keys[settlement_gateway]}" "NAPAS_SETTLEMENT_PARTICIPANTS_LOOKUP_KEY=${keys[settlement_lookup]}"
-
-job=$(sed "s|image: napas-app-server:local|image: $image|" k8s/migrate.yaml | kubectl -n napas create -f - -o name)
-if ! kubectl -n napas wait --for=condition=Complete "$job" --timeout=200s; then
-    kubectl -n napas logs "$job" >&2 || true
-    exit 1
-fi
 
 config_hash=$( { printf '%s\n' "$db_url"; cat "$keys_file" "$db_ca"; } | sha256sum | cut -c1-16)
 sed -e "s|image: napas-app-server:local|image: $image|" \

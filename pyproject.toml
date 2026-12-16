@@ -1,27 +1,19 @@
 [project]
-name = "napas-database"
+name = "napas-app-server"
 version = "0.1.0"
-description = "Shared database foundation for the NAPAS coursework."
+description = "NAPAS application server workspace."
 requires-python = ">=3.12"
-dependencies = [
-    "psycopg[binary]>=3.2",
-    "pydantic-settings>=2.16.4",
-    "sqlalchemy>=2.1.10",
-]
-
-[build-system]
-requires = ["uv_build>=0.12.7,<0.13.0"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-root = ""
-module-name = "database"
+dependencies = []
 
 [tool.uv.workspace]
 members = ["services/*"]
 
 [tool.uv]
-default-groups = ["dev", "database"]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.sources]
+napas-database = { git = "https://github.com/nguyenddat/napas-db.git", rev = "ed8b2f84ade0644eba5b6fdf7421f57038583aba" }
 
 [tool.ruff]
 line-length = 150
@@ -32,12 +24,6 @@ src = [".", "services/*"]
 select = ["E4", "E7", "E9", "E501", "F", "I"]
 
 [dependency-groups]
-database = [
-    "alembic>=1.20.1",
-    "psycopg[binary]>=3.2",
-    "pydantic-settings>=2.16.4",
-    "sqlalchemy>=2.1.10",
-]
 dev = [
     "httpx>=0.29.0",
     "ruff>=0.17.6",

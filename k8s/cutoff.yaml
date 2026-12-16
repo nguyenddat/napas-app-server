@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: settlement-cutoff
+  namespace: napas
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: settlement-cutoff}
+  template:
+    metadata:
+      labels: {app: settlement-cutoff}
+    spec:
+      containers:
+        - name: settlement-cutoff
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          workingDir: /app/services/settlement
+          command: [python, cutoff_worker.py]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: settlement-config}
+            - secretRef: {name: settlement-secrets}
+          env:
+            - {name: NAPAS_SETTLEMENT_AUTO_CUTOFF_ENABLED, value: "true"}
+            - {name: NAPAS_SETTLEMENT_AUTO_CUTOFF_INTERVAL, value: "120"}
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}

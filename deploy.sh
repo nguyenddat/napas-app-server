@@ -123,7 +123,9 @@ sed -e "s|image: napas-app-server:local|image: $image|" \
     -e "s|napas.io/config-revision: app-config-revision|napas.io/config-revision: \"$config_hash\"|" \
     k8s/workloads.yaml | kubectl apply -f -
 
-for service in participants gateway switching settlement switching-worker; do
+sed "s|image: napas-app-server:local|image: $image|" k8s/cutoff.yaml | kubectl apply -f -
+
+for service in participants gateway switching settlement switching-worker settlement-cutoff; do
     kubectl -n napas rollout status "deployment/$service" --timeout=240s
 done
 kubectl -n napas get deployments,services,hpa

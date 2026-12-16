@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: settlement-autosettle
+  namespace: napas
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: settlement-autosettle}
+  template:
+    metadata:
+      labels: {app: settlement-autosettle}
+    spec:
+      containers:
+        - name: settlement-autosettle
+          image: napas-app-server:local
+          imagePullPolicy: Never
+          workingDir: /app/services/settlement
+          command: [python, settlement_worker.py]
+          envFrom:
+            - secretRef: {name: napas-database}
+            - configMapRef: {name: napas-database-pool}
+            - configMapRef: {name: settlement-config}
+            - secretRef: {name: settlement-secrets}
+          env:
+            - {name: NAPAS_SETTLEMENT_AUTO_SETTLE_ENABLED, value: "true"}
+            - {name: NAPAS_SETTLEMENT_AUTO_SETTLE_INTERVAL, value: "30"}
+          volumeMounts:
+            - {name: db-ca, mountPath: /etc/napas, readOnly: true}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 320Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: db-ca
+          configMap: {name: napas-db-ca}

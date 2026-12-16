@@ -1,0 +1,13 @@
+[Unit]
+Description=NAPAS coursework OpenBao
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Restart=on-failure
+ExecStart=/usr/bin/podman start --attach napas-openbao
+ExecStop=/usr/bin/podman stop --time 15 napas-openbao
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
